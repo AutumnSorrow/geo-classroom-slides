@@ -1,19 +1,27 @@
 {
-  "built_at": "2026-12-03 11:53:01",
-  "version": "171577d5c35b",
+  "built_at": "2026-12-03 13:14:50",
+  "version": "6df896bdd6e8",
   "exam_count": 2,
   "class_count": 4,
   "image_count": 30,
-  "total_size_kb": 3029.5,
+  "total_size_kb": 3049.2,
   "output_dir": "D:\\kJ\\publish_site",
   "files": {
-    "assets/index-BBu003s_.css": {
-      "sha256": "859330236eb68927",
-      "size": 39429
+    "assets/index-CMcIMMg5.js": {
+      "sha256": "ab6dcdca89acf2a2",
+      "size": 438618
     },
-    "assets/index-BWKWCd3L.js": {
-      "sha256": "a8a3b9e930b82cbb",
-      "size": 436403
+    "client/launch.ps1": {
+      "sha256": "9c2cc141e2cf1eb6",
+      "size": 4136
+    },
+    "client/local_server.ps1": {
+      "sha256": "94ee1ccc0a792091",
+      "size": 5651
+    },
+    "client/sync_cache.ps1": {
+      "sha256": "37f44947195c1683",
+      "size": 8004
     },
     "data/decks/66c9f5a15b89_6f07e909cd8c.json": {
       "sha256": "f8630bf3317dd90a",
@@ -36,8 +44,8 @@
       "size": 1319
     },
     "index.html": {
-      "sha256": "3913be74e5392bfb",
-      "size": 1126
+      "sha256": "60702fe392b646c8",
+      "size": 40715
     },
     "media/66c9f5a15b89/images/image10.webp": {
       "sha256": "65d26b8fd761c064",
