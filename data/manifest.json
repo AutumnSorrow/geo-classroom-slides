@@ -1,15 +1,15 @@
 {
-  "built_at": "2026-12-04 11:04:44",
-  "version": "d2f943da7c50",
+  "built_at": "2026-12-04 11:09:15",
+  "version": "3fc122cd0991",
   "exam_count": 2,
   "class_count": 4,
   "image_count": 30,
-  "total_size_kb": 3057.2,
+  "total_size_kb": 3060.7,
   "output_dir": "D:\\kJ\\publish_site",
   "files": {
-    "assets/index-CdpW_l32.js": {
-      "sha256": "90b1367bdc6afc87",
-      "size": 450869
+    "assets/index-BkCR90dq.js": {
+      "sha256": "4160554d88de591c",
+      "size": 453965
     },
     "client/launch.ps1": {
       "sha256": "9c2cc141e2cf1eb6",
@@ -44,8 +44,8 @@
       "size": 1319
     },
     "index.html": {
-      "sha256": "cdb90b3839590522",
-      "size": 41805
+      "sha256": "708c5246e9825bfd",
+      "size": 42317
     },
     "media/66c9f5a15b89/images/image10.webp": {
       "sha256": "65d26b8fd761c064",
