@@ -90,10 +90,11 @@ try {
             $buf = New-Object byte[] 8192
             $read = $stream.Read($buf, 0, $buf.Length)
             if ($read -le 0) { continue }
-            $reqText = [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
+            $reqText = [System.Text.Encoding]::UTF8.GetString($buf, 0, $read)
             $firstLine = ($reqText -split "`r`n")[0]
             $parts = $firstLine -split " "
             if ($parts.Length -lt 2) { continue }
+            $method = $parts[0].ToUpperInvariant()
             $rawUrl = $parts[1]
             $qIdx = $rawUrl.IndexOf("?")
             $urlPath = if ($qIdx -ge 0) { $rawUrl.Substring(0, $qIdx) } else { $rawUrl }
@@ -113,6 +114,51 @@ try {
                 } else {
                     $fallback = '{"state":"idle","message":"本地极速模式"}'
                     Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" ([System.Text.Encoding]::UTF8.GetBytes($fallback)) "no-store"
+                }
+                continue
+            }
+
+            if ($urlPath -eq "/__progress") {
+                $progFile = Join-Path $RootFull "data\local_progress.json"
+                if ($method -eq "POST") {
+                    # Parse Content-Length & read full UTF-8 JSON body across packet boundaries
+                    $sep = [byte[]]@(13, 10, 13, 10)
+                    $headerEnd = -1
+                    for ($idx = 0; $idx -le ($read - 4); $idx++) {
+                        if ($buf[$idx] -eq 13 -and $buf[$idx+1] -eq 10 -and $buf[$idx+2] -eq 13 -and $buf[$idx+3] -eq 10) {
+                            $headerEnd = $idx + 4
+                            break
+                        }
+                    }
+                    $contentLen = 0
+                    if ($reqText -match "(?i)Content-Length:\s*(\d+)") {
+                        $contentLen = [int]$Matches[1]
+                    }
+                    if ($headerEnd -gt 0 -and $contentLen -gt 0 -and $contentLen -lt 524288) {
+                        $ms = New-Object System.IO.MemoryStream
+                        $initBodyLen = $read - $headerEnd
+                        if ($initBodyLen -gt 0) {
+                            $ms.Write($buf, $headerEnd, $initBodyLen)
+                        }
+                        while ($ms.Length -lt $contentLen) {
+                            $more = $stream.Read($buf, 0, [Math]::Min($buf.Length, $contentLen - [int]$ms.Length))
+                            if ($more -le 0) { break }
+                            $ms.Write($buf, 0, $more)
+                        }
+                        $bodyBytes = $ms.ToArray()
+                        $ms.Dispose()
+                        $dataDir = Split-Path -Parent $progFile
+                        if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
+                        [System.IO.File]::WriteAllBytes($progFile, $bodyBytes)
+                    }
+                    Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" ([System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')) "no-store"
+                } else {
+                    if (Test-Path $progFile) {
+                        $b = [System.IO.File]::ReadAllBytes($progFile)
+                        Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" $b "no-store"
+                    } else {
+                        Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" ([System.Text.Encoding]::UTF8.GetBytes('{"records":{},"lastKey":""}')) "no-store"
+                    }
                 }
                 continue
             }
