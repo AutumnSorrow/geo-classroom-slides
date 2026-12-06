@@ -1,5 +1,32 @@
-/* JingWei Geo Classroom Service Worker: Cache-First Media/Assets + SWR Data */
-const CACHE_NAME = 'geo-slides-cache-v2';
+/* JingWei Geo Classroom Service Worker: Network-First HTML + Cache-First Media/Assets + SWR Data */
+const CACHE_NAME = 'geo-slides-cache-362a41eac5ea';
+
+function fetchWithTimeout(req, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('SW_TIMEOUT'));
+      }
+    }, timeoutMs);
+    fetch(req)
+      .then((res) => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          resolve(res);
+        }
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      });
+  });
+}
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -22,12 +49,39 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('/__local_sync_status')) return;
+  if (
+    url.pathname.endsWith('/__local_sync_status') ||
+    url.pathname.endsWith('/__progress') ||
+    url.pathname.endsWith('/__ping') ||
+    url.pathname.endsWith('/__shutdown')
+  ) {
+    return;
+  }
 
-  // Always prefer fresh manifest.json with offline cache fallback
+  // Always prefer fresh manifest.json with short timeout & offline fallback
   if (url.pathname.endsWith('/data/manifest.json')) {
     event.respondWith(
-      fetch(req)
+      fetchWithTimeout(req, 4000)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req)),
+    );
+    return;
+  }
+
+  // HTML shell & root navigation: Network-First (3.2s timeout) so classrooms never stay trapped on an old UI shell
+  if (
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html')
+  ) {
+    event.respondWith(
+      fetchWithTimeout(req, 3200)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
@@ -56,7 +110,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // JSON decks, exams list & HTML shell: Stale-While-Revalidate
+  // JSON decks & exams list: Stale-While-Revalidate
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req).then((cached) => {

@@ -20,47 +20,91 @@ if (-not $SiteUrl) {
     $SiteUrl = "https://autumnsorrow.github.io/geo-classroom-slides/"
 }
 
-function Test-LocalServer {
+function Get-ScriptHashPrefix {
+    param([string]$FilePath)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $fs = [System.IO.File]::OpenRead($FilePath)
+        try {
+            $hb = $sha.ComputeHash($fs)
+            return ([System.BitConverter]::ToString($hb).Replace("-", "").ToLowerInvariant()).Substring(0, 16)
+        } finally {
+            $fs.Dispose()
+            $sha.Dispose()
+        }
+    } catch {
+        return ""
+    }
+}
+
+function Get-LocalServerInfo {
     param([int]$Port, [string]$ExpectedRoot)
     try {
         $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/__ping" -UseBasicParsing -TimeoutSec 1
         if ($resp.StatusCode -eq 200) {
             $obj = $resp.Content | ConvertFrom-Json
             if ($obj.ok -and $obj.root -eq [System.IO.Path]::GetFullPath($ExpectedRoot)) {
-                return $true
+                return $obj
             }
         }
     } catch {}
-    return $false
+    return $null
+}
+
+function Stop-StaleLocalServer {
+    param([int]$Port, $InfoObj)
+    try { Invoke-WebRequest -Uri "http://127.0.0.1:$Port/__shutdown" -UseBasicParsing -TimeoutSec 1 | Out-Null } catch {}
+    Start-Sleep -Milliseconds 150
+    if ($InfoObj -and $InfoObj.pid) {
+        Stop-Process -Id ([int]$InfoObj.pid) -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Milliseconds 200
 }
 
 $TargetUrl = $SiteUrl
 
 # Local Mirror Mode (0 ms open & 0 ms slide flips, works completely offline + silent background sync)
 if (-not $UrlOverride -and (Test-Path (Join-Path $CacheDir "index.html")) -and (Test-Path $ServerScript)) {
+    $ExpectedServerVer = Get-ScriptHashPrefix $ServerScript
     $ActivePort = 0
+    $PreferPort = 18765
+
+    $CandidatePorts = @()
     if (Test-Path $PortFile) {
         $saved = (Get-Content $PortFile -Raw).Trim()
-        if ($saved -match "^\d+$" -and (Test-LocalServer -Port ([int]$saved) -ExpectedRoot $CacheDir)) {
-            $ActivePort = [int]$saved
+        if ($saved -match "^\d+$") { $CandidatePorts += [int]$saved }
+    }
+    if ($CandidatePorts -notcontains 18765) { $CandidatePorts += 18765 }
+
+    foreach ($candPort in $CandidatePorts) {
+        $info = Get-LocalServerInfo -Port $candPort -ExpectedRoot $CacheDir
+        if ($info) {
+            if ($ExpectedServerVer -and ($info.server_ver -eq $ExpectedServerVer)) {
+                $ActivePort = $candPort
+                break
+            } else {
+                # Stale server process from older version: stop it cleanly and restart on the same port
+                $PreferPort = $candPort
+                Stop-StaleLocalServer -Port $candPort -InfoObj $info
+            }
         }
     }
+
     if ($ActivePort -eq 0) {
-        if (Test-LocalServer -Port 18765 -ExpectedRoot $CacheDir) {
-            $ActivePort = 18765
-        } else {
-            Remove-Item $PortFile -Force -ErrorAction SilentlyContinue
-            Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList @(
-                "-NoProfile", "-ExecutionPolicy", "Bypass",
-                "-File", "`"$ServerScript`"",
-                "-RootDir", "`"$CacheDir`"",
-                "-Port", "18765"
-            )
-            for ($i = 0; $i -lt 30; $i++) {
-                Start-Sleep -Milliseconds 100
-                if (Test-Path $PortFile) {
-                    $pStr = (Get-Content $PortFile -Raw).Trim()
-                    if ($pStr -match "^\d+$" -and (Test-LocalServer -Port ([int]$pStr) -ExpectedRoot $CacheDir)) {
+        Remove-Item $PortFile -Force -ErrorAction SilentlyContinue
+        Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-File", "`"$ServerScript`"",
+            "-RootDir", "`"$CacheDir`"",
+            "-Port", "$PreferPort"
+        )
+        for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Milliseconds 100
+            if (Test-Path $PortFile) {
+                $pStr = (Get-Content $PortFile -Raw).Trim()
+                if ($pStr -match "^\d+$") {
+                    $info = Get-LocalServerInfo -Port ([int]$pStr) -ExpectedRoot $CacheDir
+                    if ($info) {
                         $ActivePort = [int]$pStr
                         break
                     }

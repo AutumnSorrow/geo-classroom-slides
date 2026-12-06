@@ -17,6 +17,19 @@ if (-not (Test-Path $RootFull)) {
 $ParentDir = Split-Path -Parent $RootFull
 $PortFile = Join-Path $ParentDir "runtime_port.txt"
 
+$ServerVer = "unknown"
+try {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [System.IO.File]::OpenRead($MyInvocation.MyCommand.Path)
+    try {
+        $hb = $sha.ComputeHash($fs)
+        $ServerVer = ([System.BitConverter]::ToString($hb).Replace("-", "").ToLowerInvariant()).Substring(0, 16)
+    } finally {
+        $fs.Dispose()
+        $sha.Dispose()
+    }
+} catch {}
+
 $MimeMap = @{
     ".html" = "text/html; charset=utf-8"
     ".js"   = "application/javascript; charset=utf-8"
@@ -72,8 +85,9 @@ function Send-HttpResponse {
 }
 
 $LastActivity = Get-Date
+$StopRequested = $false
 try {
-    while ($true) {
+    while (-not $StopRequested) {
         if (-not $Listener.Pending()) {
             if (((Get-Date) - $LastActivity).TotalMinutes -ge $IdleMinutes) {
                 break
@@ -101,8 +115,14 @@ try {
             $urlPath = [System.Uri]::UnescapeDataString($urlPath)
 
             if ($urlPath -eq "/__ping") {
-                $payload = (@{ ok = $true; port = $BoundPort; pid = $PID; root = $RootFull } | ConvertTo-Json -Compress)
+                $payload = (@{ ok = $true; port = $BoundPort; pid = $PID; root = $RootFull; server_ver = $ServerVer } | ConvertTo-Json -Compress)
                 Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" ([System.Text.Encoding]::UTF8.GetBytes($payload)) "no-store"
+                continue
+            }
+
+            if ($urlPath -eq "/__shutdown") {
+                Send-HttpResponse $stream 200 "OK" "application/json; charset=utf-8" ([System.Text.Encoding]::UTF8.GetBytes('{"ok":true,"stopping":true}')) "no-store"
+                $StopRequested = $true
                 continue
             }
 

@@ -180,6 +180,7 @@ foreach ($item in $ToDownload) {
 
 if ($failed -eq 0) {
     # Hot self-update local launcher scripts if newer verified versions arrived in client/
+    $ServerScriptUpdated = $false
     $ClientUpdatesDir = Join-Path $CacheDir "client"
     if (Test-Path $ClientUpdatesDir) {
         foreach ($scriptName in @("launch.ps1", "local_server.ps1", "sync_cache.ps1")) {
@@ -189,14 +190,47 @@ if ($failed -eq 0) {
                 try {
                     if (-not (Test-Path $dstScript) -or (Get-FileSha256Prefix $srcScript) -ne (Get-FileSha256Prefix $dstScript)) {
                         Copy-Item -Path $srcScript -Destination $dstScript -Force
+                        if ($scriptName -eq "local_server.ps1") { $ServerScriptUpdated = $true }
                     }
                 } catch {}
             }
         }
     }
 
-    # Remove stale files that were dropped in the new build
+    # Smoothly hot-restart local_server.ps1 on the same port if its running code is older than disk
+    try {
+        $SrvPath = Join-Path $ScriptDir "local_server.ps1"
+        $PortFile = Join-Path $ScriptDir "runtime_port.txt"
+        if ((Test-Path $SrvPath) -and (Test-Path $PortFile)) {
+            $ExpectedVer = Get-FileSha256Prefix $SrvPath
+            $CurPortStr = (Get-Content $PortFile -Raw -ErrorAction SilentlyContinue).Trim()
+            if ($CurPortStr -match "^\d+$") {
+                $CurPort = [int]$CurPortStr
+                $pingResp = Invoke-WebRequest -Uri "http://127.0.0.1:$CurPort/__ping" -UseBasicParsing -TimeoutSec 1 -ErrorAction SilentlyContinue
+                if ($pingResp -and $pingResp.StatusCode -eq 200) {
+                    $pingObj = $pingResp.Content | ConvertFrom-Json
+                    if ($pingObj.ok -and $pingObj.root -eq [System.IO.Path]::GetFullPath($CacheDir) -and ($ServerScriptUpdated -or ($pingObj.server_ver -ne $ExpectedVer))) {
+                        try { Invoke-WebRequest -Uri "http://127.0.0.1:$CurPort/__shutdown" -UseBasicParsing -TimeoutSec 1 -ErrorAction SilentlyContinue | Out-Null } catch {}
+                        Start-Sleep -Milliseconds 180
+                        if ($pingObj.pid) {
+                            Stop-Process -Id ([int]$pingObj.pid) -Force -ErrorAction SilentlyContinue
+                        }
+                        Start-Sleep -Milliseconds 220
+                        Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList @(
+                            "-NoProfile", "-ExecutionPolicy", "Bypass",
+                            "-File", "`"$SrvPath`"",
+                            "-RootDir", "`"$CacheDir`"",
+                            "-Port", "$CurPort"
+                        )
+                    }
+                }
+            }
+        }
+    } catch {}
+
+    # Remove stale files that were dropped in the new build (never touch local_progress.json)
     foreach ($oldRel in $LocalFiles.Keys) {
+        if ($oldRel -eq "data/local_progress.json" -or $oldRel -eq "data/sync_status.json") { continue }
         if (-not $RemoteFiles.ContainsKey($oldRel)) {
             $oldPath = Join-Path $CacheDir ($oldRel.Replace("/", "\"))
             if (Test-Path $oldPath -PathType Leaf) {
