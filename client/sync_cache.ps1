@@ -62,7 +62,7 @@ $MirrorUrls = @($MirrorUrls | ForEach-Object { ($_.ToString().TrimEnd("/")) + "/
 Write-SyncStatus -State "checking" -Message "后台检查云端课件更新中..."
 
 $ReqHeaders = @{
-    "User-Agent"    = "JingWeiGeoClassroom/2.0"
+    "User-Agent"    = "ANClassroom/2.0"
     "Cache-Control" = "no-cache"
 }
 

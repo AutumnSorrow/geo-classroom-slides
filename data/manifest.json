@@ -1,15 +1,15 @@
 {
-  "built_at": "2026-12-06 21:55:58",
-  "version": "362a41eac5ea",
+  "built_at": "2026-12-06 22:27:28",
+  "version": "0ec4b14deb44",
   "exam_count": 2,
   "class_count": 4,
   "image_count": 30,
-  "total_size_kb": 3067.7,
+  "total_size_kb": 3060.1,
   "output_dir": "D:\\kJ\\publish_site",
   "files": {
-    "assets/index-VRpywNDP.js": {
-      "sha256": "06936e790780060b",
-      "size": 454885
+    "assets/index-C0AUtcB3.js": {
+      "sha256": "0a5ce48b1b5a1f4c",
+      "size": 453016
     },
     "client/launch.ps1": {
       "sha256": "a652f3fc5bf842f4",
@@ -20,32 +20,32 @@
       "size": 9044
     },
     "client/sync_cache.ps1": {
-      "sha256": "0202b956f4b12c09",
-      "size": 10154
+      "sha256": "90c728eced959cc0",
+      "size": 10146
     },
     "data/decks/66c9f5a15b89_6f07e909cd8c.json": {
-      "sha256": "38ae9cd8da6bcf73",
-      "size": 230487
+      "sha256": "c22cd6620b19d25c",
+      "size": 229135
     },
     "data/decks/66c9f5a15b89_792432eee26c.json": {
-      "sha256": "0c6d58e503b6ab9b",
-      "size": 233188
+      "sha256": "f63743a7fe069b90",
+      "size": 231830
     },
     "data/decks/c98ea46cb0c8_3d03e3054816.json": {
-      "sha256": "6d1bbb5a56345c1c",
-      "size": 170009
+      "sha256": "354f1bfb025660b6",
+      "size": 168385
     },
     "data/decks/c98ea46cb0c8_6e4e07a132f6.json": {
-      "sha256": "566b52f5fb3e7063",
-      "size": 171547
+      "sha256": "4c1b031e8e25dcde",
+      "size": 170068
     },
     "data/exams.json": {
       "sha256": "38e2c493c77fcbc5",
       "size": 1319
     },
     "index.html": {
-      "sha256": "12da5dc6b84ef265",
-      "size": 42822
+      "sha256": "cb9d070e2e3d3c6b",
+      "size": 42781
     },
     "media/66c9f5a15b89/images/image10.webp": {
       "sha256": "65d26b8fd761c064",
@@ -168,8 +168,8 @@
       "size": 18140
     },
     "sw.js": {
-      "sha256": "6513660d2b0987df",
-      "size": 3550
+      "sha256": "f79dc16d3fc81faa",
+      "size": 3540
     }
   }
 }

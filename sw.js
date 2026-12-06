@@ -1,5 +1,5 @@
-/* JingWei Geo Classroom Service Worker: Network-First HTML + Cache-First Media/Assets + SWR Data */
-const CACHE_NAME = 'geo-slides-cache-362a41eac5ea';
+/* AN大课堂 Service Worker: Network-First HTML + Cache-First Media/Assets + SWR Data */
+const CACHE_NAME = 'geo-slides-cache-0ec4b14deb44';
 
 function fetchWithTimeout(req, timeoutMs) {
   return new Promise((resolve, reject) => {
