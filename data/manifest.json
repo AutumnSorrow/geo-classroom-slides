@@ -1,10 +1,10 @@
 {
-  "built_at": "2026-12-09 14:10:05",
-  "version": "8459cd88d392",
+  "built_at": "2026-12-10 08:36:07",
+  "version": "d1ea412591a1",
   "exam_count": 3,
   "class_count": 6,
   "image_count": 38,
-  "total_size_kb": 3619.8,
+  "total_size_kb": 3621.2,
   "output_dir": "D:\\kJ\\publish_site",
   "files": {
     "assets/index-C0AUtcB3.js": {
@@ -20,8 +20,8 @@
       "size": 9044
     },
     "client/sync_cache.ps1": {
-      "sha256": "90c728eced959cc0",
-      "size": 10146
+      "sha256": "49cc24d9226a9545",
+      "size": 11729
     },
     "data/decks/66c9f5a15b89_6f07e909cd8c.json": {
       "sha256": "c22cd6620b19d25c",
@@ -52,8 +52,8 @@
       "size": 1984
     },
     "index.html": {
-      "sha256": "ee665ee22ed404db",
-      "size": 42781
+      "sha256": "34488b577e3cffa3",
+      "size": 42764
     },
     "media/66c9f5a15b89/images/image10.webp": {
       "sha256": "65d26b8fd761c064",
@@ -208,8 +208,8 @@
       "size": 28296
     },
     "sw.js": {
-      "sha256": "3f98d5030e7a4b3a",
-      "size": 3540
+      "sha256": "a69fa110cd092386",
+      "size": 3413
     }
   }
 }

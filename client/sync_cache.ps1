@@ -132,8 +132,21 @@ if ($ToDownload.Count -eq 0) {
     exit 0
 }
 
-# 4. Download delta files via fast CDN mirror first, with strict SHA-256 verification and automatic primary fallback
-$DownloadBases = @($MirrorUrls) + @($SiteUrl)
+# 4. Download delta files with strict SHA-256 verification.
+#    Immutable media/assets: CDN mirror first. Freshness-critical files (data/*.json, index.html, sw.js, client/):
+#    primary first, because the mirror's @main branch cache can lag behind a fresh publish.
+#    Order: media/assets -> decks -> other files -> exams.json/index.html/sw.js, so the list never points at missing files.
+function Get-SyncPriority {
+    param([string]$Rel)
+    if ($Rel.StartsWith("media/") -or $Rel.StartsWith("assets/")) { return 0 }
+    if ($Rel.StartsWith("data/decks/")) { return 1 }
+    if ($Rel -eq "data/exams.json" -or $Rel -eq "index.html" -or $Rel -eq "sw.js") { return 3 }
+    return 2
+}
+$ToDownload = @($ToDownload | Sort-Object -Property @{ Expression = { Get-SyncPriority $_.rel } }, rel)
+$ImmutableBases = @($MirrorUrls) + @($SiteUrl)
+$FreshBases = @($SiteUrl) + @($MirrorUrls)
+$SyncedHashes = @{}
 $done = 0
 $total = $ToDownload.Count
 $failed = 0
@@ -141,6 +154,7 @@ $failed = 0
 foreach ($item in $ToDownload) {
     $rel = $item.rel
     $expected = $item.sha256
+    $DownloadBases = if ((Get-SyncPriority $rel) -eq 0) { $ImmutableBases } else { $FreshBases }
     $targetPath = Join-Path $CacheDir ($rel.Replace("/", "\"))
     $targetDir = Split-Path -Parent $targetPath
     if (-not (Test-Path $targetDir)) {
@@ -173,6 +187,7 @@ foreach ($item in $ToDownload) {
 
     if ($ok) {
         $done += 1
+        $SyncedHashes[$rel] = $expected
     } else {
         $failed += 1
     }
@@ -245,6 +260,17 @@ if ($failed -eq 0) {
         Write-Host "[完成] 本地课件已更新到最新版本，打开桌面图标即可零延迟授课！" -ForegroundColor Green
     }
 } else {
+    # Persist partial progress so the next run only retries failed files (instead of re-downloading everything)
+    try {
+        $merged = [ordered]@{}
+        foreach ($k in $LocalFiles.Keys) { $merged[$k] = @{ sha256 = $LocalFiles[$k] } }
+        foreach ($k in $SyncedHashes.Keys) { $merged[$k] = @{ sha256 = $SyncedHashes[$k] } }
+        $keepVer = ""
+        if ($lm -and $lm.version) { $keepVer = [string]$lm.version }
+        $partial = [ordered]@{ version = $keepVer; partial = $true; files = $merged }
+        $partialJson = $partial | ConvertTo-Json -Depth 5 -Compress
+        [System.IO.File]::WriteAllText($LocalManifestPath, $partialJson, [System.Text.UTF8Encoding]::new($false))
+    } catch {}
     Write-SyncStatus -State "offline" -Message "部分文件同步中断（已保留本地课件）" -Done $done -Total $total
     if ($Interactive) {
         Write-Host "[提示] 有 $failed 个文件未能下载，请稍后重试或检查教室网络。" -ForegroundColor Yellow

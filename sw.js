@@ -1,5 +1,5 @@
 /* AN大课堂 Service Worker: Network-First HTML + Cache-First Media/Assets + SWR Data */
-const CACHE_NAME = 'geo-slides-cache-8459cd88d392';
+const CACHE_NAME = 'geo-slides-cache-d1ea412591a1';
 
 function fetchWithTimeout(req, timeoutMs) {
   return new Promise((resolve, reject) => {
